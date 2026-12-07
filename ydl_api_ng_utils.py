@@ -3,6 +3,7 @@
 import yt_dlp
 import yt_dlp.options
 import re
+import shlex
 
 create_parser = yt_dlp.options.create_parser
 
@@ -14,6 +15,7 @@ def parse_patched_options(opts):
         'fragment_retries': 0,
         'extract_flat': False,
         'concat_playlist': 'never',
+        'update_self': False,
     })
     yt_dlp.options.create_parser = lambda: patched_parser
     try:
@@ -24,7 +26,7 @@ def parse_patched_options(opts):
 default_opts = parse_patched_options([]).ydl_opts
 
 def cli_to_api(opts_string, cli_defaults=False):
-    opts = re.split(r'\s+', opts_string)
+    opts = shlex.split(opts_string)
     opts = (yt_dlp.parse_options if cli_defaults else parse_patched_options)(opts).ydl_opts
 
     diff = {k: v for k, v in opts.items() if default_opts[k] != v}
@@ -41,3 +43,11 @@ def merge_redis_registries(dest, source):
             dest[key] = source[key]
 
     return dest
+
+if __name__ == '__main__':
+    from pprint import pprint
+
+    print('\nThe arguments passed translate to:\n')
+    pprint(cli_to_api(shlex.join(sys.argv[1:])))
+    print('\nCombining these with the CLI defaults gives:\n')
+    pprint(cli_to_api(shlex.join(sys.argv[1:]), True))
