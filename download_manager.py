@@ -173,6 +173,10 @@ class DownloadManager:
                         cli_preset.delete(field)
                     preset_object.delete(field)
 
+                if cli_preset is not None:
+                    cli_preset.remove_exec_postprocessors()
+                preset_object.remove_exec_postprocessors()
+
             for param in preset:
                 if param in config_objects_mapping:
                     self.__cm.merge_configs_object(config_objects_mapping.get(param)(preset.get(param)), preset_object,

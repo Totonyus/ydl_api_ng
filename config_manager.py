@@ -28,6 +28,19 @@ class SectionConfig:
     def get_all(self):
         return self.__dict__
 
+    def remove_exec_postprocessors(self):
+        if self.__dict__.get("postprocessors", None) is None:
+            return
+
+        final_pp = []
+
+        for pp in self.__dict__.get("postprocessors", []):
+            if pp.get('key').lower() != 'exec':
+                final_pp.append(pp)
+
+        logging.critical(final_pp)
+        self.__dict__['postprocessors'] = copy.deepcopy(final_pp)
+
 
 class GlobalConfig:
     def add_section(self, group):
