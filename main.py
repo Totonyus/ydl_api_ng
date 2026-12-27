@@ -551,10 +551,10 @@ async def get_all_active_programmations(response: Response, token=None):
         response.status_code = 401
         return
 
-    programmations = __pm.get_all_programmations()
+    programmations = __pm.get_all_programmations(user_token=token)
 
     for programmation in programmations:
-        programmation['user_token'] = ''
+        programmation['user_token'] = None
 
     return programmations
 
@@ -612,6 +612,11 @@ async def delete_programmation_by_id(response: Response, id, token=None):
         response.status_code = 401
         return
 
+    existing_programmation = __pm.get_programmation_by_id(id)
+    if user is not None and user is not False and existing_programmation.user_token != user.get('_token'):
+        response.status_code = 403
+        return
+
     deleted_programmation = __pm.delete_programmation_by_id(id=id)
 
     if deleted_programmation is not None:
@@ -644,7 +649,7 @@ async def delete_programmation_by_url(response: Response, url, token=None):
         response.status_code = 400
         return {'status_code': response.status_code}
 
-    deleted_programmations = __pm.delete_programmation_by_url(url=url)
+    deleted_programmations = __pm.delete_programmation_by_url(url=url, user_token=token)
 
     if deleted_programmations is not None:
         for programmation in deleted_programmations:
@@ -671,6 +676,13 @@ async def update_programmation_by_id(response: Response, id, body=Body(...), tok
         response.status_code = 401
         return
 
+    existing_programmation = __pm.get_programmation_by_id(id)
+    if user is not None and user is not False and existing_programmation.user_token != user.get('_token'):
+        response.status_code = 403
+        return
+
+
+    body["user_token"] = token
     updated_programmation = __pm.update_programmation_by_id(id=id, programmation=body)
 
     if updated_programmation is None:
@@ -700,6 +712,10 @@ async def trigger_programmation(response: Response, id, token=None):
         return
 
     programmation = __pm.get_programmation_by_id(id)
+
+    if user is not None and user is not False and programmation.user_token != user.get('_token'):
+        response.status_code = 403
+        return
 
     if programmation is None:
         response.status_code = 404

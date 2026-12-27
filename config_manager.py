@@ -38,7 +38,6 @@ class SectionConfig:
             if pp.get('key').lower() != 'exec':
                 final_pp.append(pp)
 
-        logging.critical(final_pp)
         self.__dict__['postprocessors'] = copy.deepcopy(final_pp)
 
 

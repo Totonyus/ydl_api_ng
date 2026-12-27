@@ -25,7 +25,10 @@ class ProgrammationPersistenceManager:
         return programmation
 
     def get_all_programmations(self, *args, **kwargs):
-        return self.__scheduled_jobs_table.all()
+        if kwargs.get('user_token') is not None:
+            return self.__scheduled_jobs_table.search(Query().user_token == kwargs.get('user_token'))
+        else:
+            return self.__scheduled_jobs_table.all()
 
     def get_all_enabled_programmations(self, *args, **kwargs):
         return self.__scheduled_jobs_table.search(Query().enabled == True)
@@ -41,7 +44,11 @@ class ProgrammationPersistenceManager:
         return ret
 
     def get_programmation_by_url(self, url=None, *args, **kwargs):
-        result = self.__scheduled_jobs_table.search(Query().url == url)
+        if kwargs.get('user_token') is not None:
+            result = self.__scheduled_jobs_table.search((Query().url == url) & (Query().user_token == kwargs.get('user_token')))
+        else:
+            result = self.__scheduled_jobs_table.search(Query().url == url)
+
         return result if len(result) != 0 else None
 
     def delete_programmation_by_id(self, id=None, *args, **kwargs):
@@ -50,8 +57,12 @@ class ProgrammationPersistenceManager:
         return ret
 
     def delete_programmation_by_url(self, url=None, *args, **kwargs):
-        ret = self.get_programmation_by_url(url=url)
-        self.__scheduled_jobs_table.remove(Query().url == url)
+        ret = self.get_programmation_by_url(url=url, user_token=kwargs.get('user_token'))
+
+        if kwargs.get('user_token') is not None:
+            self.__scheduled_jobs_table.remove((Query().url == url) & (Query().user_token == kwargs.get('user_token')))
+        else:
+            self.__scheduled_jobs_table.remove(Query().url == url)
 
         return ret
 
