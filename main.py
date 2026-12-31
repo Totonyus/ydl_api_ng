@@ -219,7 +219,7 @@ async def relaunch_failed_download(response: Response, redis_id, token=None):
         return
 
     for __sub_pu in __pu:
-        response.status_code, return_object = __pu.get(__sub_pu).relaunch_failed(redis_id, token)
+        response.status_code, return_object = __pu.get(__sub_pu).relaunch_failed(redis_id, user_token=token)
 
         if response.status_code != 404:
             return return_object
@@ -242,7 +242,7 @@ async def relaunch_download(response: Response, redis_id, token=None):
         return
 
     for __sub_pu in __pu:
-        response.status_code, return_object = __pu.get(__sub_pu).relaunch_job(redis_id, token)
+        response.status_code, return_object = __pu.get(__sub_pu).relaunch_job(redis_id, user_token=token)
 
         if response.status_code != 404:
             return return_object
@@ -324,7 +324,7 @@ async def active_downloads_request(response: Response, token=None, redis_queue=N
         return
 
     if redis_queue is not None and __pu.get(redis_queue) is not None:
-        return __pu.get(redis_queue).get_active_downloads_list()
+        return __pu.get(redis_queue).get_active_downloads_list(user_token=token)
     elif redis_queue is not None and __pu.get(redis_queue) is None:
         response.status_code = 404
         return f'Redis queue {redis_queue} does not exist'
@@ -332,7 +332,8 @@ async def active_downloads_request(response: Response, token=None, redis_queue=N
         queue_content = {}
         for __sub_pu in __pu:
             queue_content = ydl_api_ng_utils.merge_redis_registries(queue_content,
-                                                                    __pu.get(__sub_pu).get_active_downloads_list())
+                                                                    __pu.get(__sub_pu).get_active_downloads_list(
+                                                                        user_token=token))
 
         return queue_content
 
@@ -350,7 +351,7 @@ async def find_download_by_id(response: Response, background_tasks: BackgroundTa
     found_job = None
 
     for __sub_pu in __pu:
-        found_job = __pu.get(__sub_pu).find_job_by_id(unquote(pid))
+        found_job = __pu.get(__sub_pu).find_job_by_id(unquote(pid), user_token=token)
 
         if found_job is not None:
             return __pu.get(__sub_pu).sanitize_job(found_job)
@@ -373,14 +374,14 @@ async def terminate_active_download_request(response: Response, background_tasks
         return
 
     if redis_queue is not None and __pu.get(redis_queue) is not None:
-        return_status = __pu.get(redis_queue).terminate_active_download(unquote(pid), background_tasks=background_tasks)
+        return_status = __pu.get(redis_queue).terminate_active_download(unquote(pid), background_tasks=background_tasks, user_token=token)
     elif redis_queue is not None and __pu.get(redis_queue) is None:
         response.status_code = 404
         return f'Redis queue {redis_queue} does not exist'
     else:
         for __sub_pu in __pu:
             return_status = __pu.get(__sub_pu).terminate_active_download(unquote(pid),
-                                                                         background_tasks=background_tasks)
+                                                                         background_tasks=background_tasks, user_token=token)
 
             if return_status is not None:
                 return return_status
@@ -403,7 +404,7 @@ async def terminate_all_active_downloads_request(response: Response, background_
         return
 
     if redis_queue is not None and __pu.get(redis_queue) is not None:
-        return __pu.get(redis_queue).terminate_all_active_downloads(background_tasks=background_tasks)
+        return __pu.get(redis_queue).terminate_all_active_downloads(background_tasks=background_tasks, user_token=token)
     elif redis_queue is not None and __pu.get(redis_queue) is None:
         response.status_code = 404
         return f'Redis queue {redis_queue} does not exist'
@@ -411,7 +412,7 @@ async def terminate_all_active_downloads_request(response: Response, background_
         terminated_jobs = []
         for __sub_pu in __pu:
             terminated_jobs = terminated_jobs + __pu.get(__sub_pu).terminate_all_active_downloads(
-                background_tasks=background_tasks)
+                background_tasks=background_tasks, user_token=token)
 
         return terminated_jobs
 
@@ -430,7 +431,7 @@ async def active_downloads_request(response: Response, token=None, redis_queue=N
         return
 
     if redis_queue is not None and __pu.get(redis_queue) is not None:
-        return __pu.get(redis_queue).get_queue_content('all')
+        return __pu.get(redis_queue).get_queue_content('all', user_token=token)
     elif redis_queue is not None and __pu.get(redis_queue) is None:
         response.status_code = 404
         return f'Redis queue {redis_queue} does not exist'
@@ -438,7 +439,8 @@ async def active_downloads_request(response: Response, token=None, redis_queue=N
         queue_content = {}
         for __sub_pu in __pu:
             queue_content = ydl_api_ng_utils.merge_redis_registries(queue_content,
-                                                                    __pu.get(__sub_pu).get_queue_content('all'))
+                                                                    __pu.get(__sub_pu).get_queue_content('all',
+                                                                                                         user_token=token))
 
         return queue_content
 
@@ -457,13 +459,13 @@ async def clear_registries(response: Response, token=None, redis_queue=None):
         return
 
     if redis_queue is not None and __pu.get(redis_queue) is not None:
-        return __pu.get(redis_queue).clear_all_but_pending_and_started()
+        return __pu.get(redis_queue).clear_all_but_pending_and_started(user_token=token)
     elif redis_queue is not None and __pu.get(redis_queue) is None:
         response.status_code = 404
         return f'Redis queue {redis_queue} does not exist'
     else:
         for __sub_pu in __pu:
-            __pu.get(__sub_pu).clear_all_but_pending_and_started()
+            __pu.get(__sub_pu).clear_all_but_pending_and_started(user_token=token)
 
         return None
 
@@ -496,7 +498,7 @@ async def update_active_download_download_metadata(response: Response, pid, body
             return str(error)
 
     for __sub_pu in __pu:
-        updated_job = __pu.get(__sub_pu).update_active_download_metadata(id=unquote(pid), metadata=body)
+        updated_job = __pu.get(__sub_pu).update_active_download_metadata(id=unquote(pid), metadata=body, **kwargs)
 
         if updated_job is not None:
             return updated_job
@@ -527,7 +529,7 @@ async def active_downloads_request(response: Response, registry, token=None, red
         queue_content = {}
         for __sub_pu in __pu:
             queue_content = ydl_api_ng_utils.merge_redis_registries(queue_content,
-                                                                    __pu.get(__sub_pu).get_queue_content(registry))
+                                                                    __pu.get(__sub_pu).get_queue_content(registry, user_token=token))
     return queue_content
 
 
@@ -681,7 +683,6 @@ async def update_programmation_by_id(response: Response, id, body=Body(...), tok
         response.status_code = 403
         return
 
-
     body["user_token"] = token
     updated_programmation = __pm.update_programmation_by_id(id=id, programmation=body)
 
@@ -694,6 +695,7 @@ async def update_programmation_by_id(response: Response, id, body=Body(...), tok
         return updated_programmation.errors
 
     return updated_programmation.get()
+
 
 @app.get(f"{__cm.get_app_params().get('_api_route_programmation')}/{'{id}'}/trigger")
 async def trigger_programmation(response: Response, id, token=None):
@@ -741,6 +743,7 @@ async def trigger_programmation(response: Response, id, token=None):
         dm.process_downloads()
 
     return dm.get_api_return_object()
+
 
 if __name__ == '__main__':
     uvicorn.run(app, host=__cm.get_app_params().get('_listen_ip'), port=__cm.get_app_params().get('_listen_port'),

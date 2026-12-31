@@ -726,7 +726,8 @@ class DownloadManager:
             'programmation' : self.programmation,
             'programmation_date' : self.programmation_date,
             'programmation_end_date' : self.programmation_end_date,
-            'extra_parameters' : self.extra_parameters
+            'extra_parameters' : self.extra_parameters,
+            'user' : self.__cm.sanitize_config_object_section(self.user).get_all() if self.user is not None else None
         }
 
     def get_current_config_manager(self):

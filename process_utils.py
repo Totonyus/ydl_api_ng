@@ -20,6 +20,7 @@ except ImportError as e:
     logging.warning(e)
     from setup import ydl_api_hooks
 
+
 class ProcessUtils:
     def __init__(self, config_manager, queue_name="ydl_api_ng"):
         self.__cm = config_manager
@@ -50,11 +51,11 @@ class ProcessUtils:
 
     def terminate_active_download(self, id, background_tasks=None):
         if self.redis is None or (self.redis is not None and self.redis is False):
-            return self.terminate_basic_active_download(id, background_tasks=background_tasks)
+            return self.terminate_basic_active_download(id, background_tasks=background_tasks, **kwargs)
         else:
-            return self.terminate_redis_active_download(id, background_tasks=background_tasks)
+            return self.terminate_redis_active_download(id, background_tasks=background_tasks, **kwargs)
 
-    def terminate_basic_active_download(self, pid, background_tasks=None):
+    def terminate_basic_active_download(self, pid, background_tasks=None, **kwargs):
         child = self.get_child_object(int(pid))
 
         if child is not None:
@@ -101,10 +102,10 @@ class ProcessUtils:
         found_job = self.find_job_by_programmation_id(programmation_id)
         self.terminate_redis_active_download(found_job.get('id'))
 
-    def terminate_redis_active_download(self, search_job_id, background_tasks=None):
+    def terminate_redis_active_download(self, search_job_id, background_tasks=None, **kwargs):
         job = self.find_in_running(search_job_id)
 
-        if job is not None:
+        if job is not None and job.args[1].user.get('_token') == kwargs.get('user_token'):
             ffmpeg_killed = False
             process_pid, filename_info = self.find_ffmpeg_filename_info(job)
 
@@ -174,11 +175,11 @@ class ProcessUtils:
 
     def terminate_all_active_downloads(self, background_tasks=None):
         if self.redis is None:
-            return self.terminate_all_basic_active_downloads(background_tasks=background_tasks)
+            return self.terminate_all_basic_active_downloads(background_tasks=background_tasks, **kwargs)
         else:
-            return self.terminate_all_redis_active_downloads(background_tasks=background_tasks)
+            return self.terminate_all_redis_active_downloads(background_tasks=background_tasks, **kwargs)
 
-    def terminate_all_basic_active_downloads(self, background_tasks=None):
+    def terminate_all_basic_active_downloads(self, background_tasks=None, **kwargs):
         logging.getLogger('process_utils').info('All active downloads are being terminated')
 
         informations = []
@@ -188,21 +189,22 @@ class ProcessUtils:
 
         return informations
 
-    def terminate_all_redis_active_downloads(self, background_tasks=None):
+    def terminate_all_redis_active_downloads(self, background_tasks=None, **kwargs):
         stopped = []
         for worker in self.get_workers_info():
             if worker.get('job') is not None:
                 job = worker.get('job').get('job')
-                stopped.append(self.terminate_redis_active_download(job.id, background_tasks=background_tasks))
+                if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                    stopped.append(self.terminate_redis_active_download(job.id, background_tasks=background_tasks))
         return stopped
 
-    def get_active_downloads_list(self):
+    def get_active_downloads_list(self, **kwargs):
         if self.redis is None:
-            return self.get_basic_active_downloads_list()
+            return self.get_basic_active_downloads_list(**kwargs)
         else:
-            return self.get_redis_active_downloads_list()
+            return self.get_redis_active_downloads_list(**kwargs)
 
-    def get_basic_active_downloads_list(self):
+    def get_basic_active_downloads_list(self, **kwargs):
         children_process = psutil.Process().children(recursive=True)
 
         active_downloads_list = []
@@ -218,9 +220,9 @@ class ProcessUtils:
 
         return active_downloads_list
 
-    def sanitize_registry(self, registry):
+    def sanitize_registry(self, registry, **kwargs):
         sanitized = []
-        jobs = self.get_jobs_from_registry(registry)
+        jobs = self.get_jobs_from_registry(registry, **kwargs)
 
         for job in jobs:
             sanitized_job = self.sanitize_job(job)
@@ -246,7 +248,7 @@ class ProcessUtils:
                 'result': job.result,
                 'queue_name': job.origin,
                 'result_ttl': job.result_ttl,
-                'redis_id' : job.id,
+                'redis_id': job.id,
                 'enqueued_at': job.enqueued_at,
                 'started_at': job.started_at,
                 'ended_at': job.ended_at,
@@ -255,7 +257,7 @@ class ProcessUtils:
                 'worker_name': job.worker_name,
                 'meta': job.meta
             }
-        except :
+        except:
             return None
 
         return sanitize_object
@@ -289,10 +291,10 @@ class ProcessUtils:
 
         return sanitized_workers
 
-    def get_redis_active_downloads_list(self):
+    def get_redis_active_downloads_list(self, **kwargs):
         return {
-            'started_job': self.sanitize_registry('started_job'),
-            'pending_job': self.sanitize_registry('pending_job')
+            'started_job': self.sanitize_registry('started_job', **kwargs),
+            'pending_job': self.sanitize_registry('pending_job', **kwargs)
         }
 
     def is_a_child_process(self, pid):
@@ -315,52 +317,52 @@ class ProcessUtils:
 
         return None
 
-    def get_jobs_from_registry(self, registry):
+    def get_jobs_from_registry(self, registry, **kwargs):
         jobs = []
-
         for job_id in self.registries.get(registry).get_job_ids():
             try:
                 job = Job.fetch(job_id, connection=self.redis)
-
-                jobs.append({
-                    'id': job.id,
-                    'registry': registry,
-                    'preset': job.args[0],
-                    'download_manager': job.args[1],
-                    'job': job
-                })
+                if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                    jobs.append({
+                        'id': job.id,
+                        'registry': registry,
+                        'preset': job.args[0],
+                        'download_manager': job.args[1],
+                        'job': job
+                    })
             except rq.exceptions.NoSuchJobError:
                 pass
 
         return jobs
 
-    def clear_registry(self, registry):
+    def clear_registry(self, registry, **kwargs):
         cleared_jobs_ids = []
 
         for job_id in self.registries.get(registry).get_job_ids():
             try:
                 job = Job.fetch(job_id, connection=self.redis)
                 cleared_jobs_ids.append(job.id)
-
-                job.cancel()
+                if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                    job.cancel()
             except rq.exceptions.InvalidJobOperation:
-                job.delete()
+                if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                    job.delete()
             except rq.exceptions.NoSuchJobError:
                 pass
 
         return cleared_jobs_ids
 
-    def clear_all_but_pending_and_started(self):
-        self.clear_registry('finished_job')
-        self.clear_registry('failed_job')
-        self.clear_registry('deferred_job')
-        self.clear_registry('scheduled_job')
-        self.clear_registry('canceled_job')
+    def clear_all_but_pending_and_started(self, **kwargs):
+        self.clear_registry('finished_job', **kwargs)
+        self.clear_registry('failed_job', **kwargs)
+        self.clear_registry('deferred_job', **kwargs)
+        self.clear_registry('scheduled_job', **kwargs)
+        self.clear_registry('canceled_job', **kwargs)
 
-    def get_all_jobs(self):
+    def get_all_jobs(self, **kwargs):
         jobs = {}
         for registry in self.registries:
-            jobs[registry] = self.get_jobs_from_registry(registry)
+            jobs[registry] = self.get_jobs_from_registry(registry, **kwargs)
 
         return jobs
 
@@ -397,19 +399,21 @@ class ProcessUtils:
 
         return workers
 
-    def find_job_by_id(self, searched_job_id):
+    def find_job_by_id(self, searched_job_id, **kwargs):
         for registry in self.registries:
             for job_id in self.registries.get(registry).get_job_ids():
                 if job_id == searched_job_id:
                     try:
                         job = Job.fetch(job_id, connection=self.redis)
-                        return {
-                            'id': job.id,
-                            'registry': registry,
-                            'preset': job.args[0],
-                            'download_manager': job.args[1],
-                            'job': job
-                        }
+
+                        if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                            return {
+                                'id': job.id,
+                                'registry': registry,
+                                'preset': job.args[0],
+                                'download_manager': job.args[1],
+                                'job': job
+                            }
                     except rq.exceptions.NoSuchJobError:
                         return None
         return None
@@ -491,27 +495,31 @@ class ProcessUtils:
             'file_size': file_size
         }
 
-    def get_queue_content(self, registry):
+    def get_queue_content(self, registry, **kwargs):
         sanitized_jobs = {}
 
         if registry == 'all':
-            registries = self.get_all_jobs()
+            registries = self.get_all_jobs(**kwargs)
         elif registry == 'workers':
             registries = self.sanitize_workers_list(self.get_workers_info())
             return registries
         elif self.registries.get(registry) is None:
             return None
         else:
-            registries = {registry: self.get_jobs_from_registry(registry)}
+            registries = {registry: self.get_jobs_from_registry(registry, **kwargs)}
 
         for r in registries:
-            sanitized_jobs[r] = self.sanitize_registry(r)
+            sanitized_jobs[r] = self.sanitize_registry(r, **kwargs)
 
         return sanitized_jobs
 
-    def relaunch_failed(self, job_id, user_token=None):
+    def relaunch_failed(self, job_id, **kwargs):
         try:
             job = Job.fetch(job_id, connection=self.redis)
+
+            if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                return 404, None
+
         except rq.exceptions.NoSuchJobError:
             return 404, None
 
@@ -531,7 +539,7 @@ class ProcessUtils:
             if download_object.get('error_downloads') > 0:
                 url = download_object.get('downloads')[0].get('info_dict').get('webpage_url')
 
-                dm = download_manager.DownloadManager(self.__cm, url, None, user_token, {'presets': [preset]},
+                dm = download_manager.DownloadManager(self.__cm, url, None, kwargs.get('user_token'), {'presets': [preset]},
                                                       ignore_post_security=True, relaunch_failed_mode=True)
                 dm.process_downloads()
 
@@ -539,16 +547,20 @@ class ProcessUtils:
 
         return 200, launched_downloads
 
-    def relaunch_job(self, job_id, user_token):
+    def relaunch_job(self, job_id, **kwargs):
         try:
             job = Job.fetch(job_id, connection=self.redis)
+
+            if job.args[1].user is None or (job.args[1].user is not None and job.args[1].user.get('_token') == kwargs.get('user_token')):
+                return 404, None
+
         except rq.exceptions.NoSuchJobError:
             return 404, None
 
         preset = job.args[0].get_all()
         dm = job.args[1]
 
-        dm = download_manager.DownloadManager(self.__cm, dm.url, None, user_token, {'presets': [preset]},
+        dm = download_manager.DownloadManager(self.__cm, dm.url, None, kwargs.get('user_token'), {'presets': [preset]},
                                               ignore_post_security=True, programmation_id=dm.programmation_id)
 
         if dm.get_api_status_code() != 400:
@@ -568,6 +580,9 @@ class ProcessUtils:
         found_job = self.find_in_running(search_job_id=id)
 
         if found_job is None:
+            return None
+
+        if found_job.args[1].user is None or (found_job.args[1].user is not None and found_job.args[1].user.get('_token') == kwargs.get('user_token')):
             return None
 
         try:
