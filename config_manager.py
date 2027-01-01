@@ -35,7 +35,7 @@ class SectionConfig:
         final_pp = []
 
         for pp in self.__dict__.get("postprocessors", []):
-            if pp.get('key').lower() != 'exec':
+            if not pp.get('key').lower().startswith('exec'):
                 final_pp.append(pp)
 
         self.__dict__['postprocessors'] = copy.deepcopy(final_pp)
