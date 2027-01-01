@@ -4,6 +4,7 @@ import yt_dlp
 import yt_dlp.options
 import re
 import shlex
+import sys
 
 create_parser = yt_dlp.options.create_parser
 

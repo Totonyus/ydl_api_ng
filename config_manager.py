@@ -35,7 +35,7 @@ class SectionConfig:
         final_pp = []
 
         for pp in self.__dict__.get("postprocessors", []):
-            if pp.get('key').lower() != 'exec':
+            if not pp.get('key').lower().startswith('exec'):
                 final_pp.append(pp)
 
         logging.critical(final_pp)
